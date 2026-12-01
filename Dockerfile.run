@@ -1,0 +1,4 @@
+FROM golang:latest
+
+ADD bin/goaoc /
+ENTRYPOINT ["/goaoc", "run"]
