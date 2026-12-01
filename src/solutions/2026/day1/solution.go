@@ -46,13 +46,9 @@ func (s solution) Part1(input []string, opts solver.Options) (string, error) {
 		freqs = append(freqs, Freq{id, n})
 	})
 
-	opts.Debugf("before %v\n", freqs)
-
 	slices.SortFunc(freqs, func(a, b Freq) int {
 		return cmp.Compare(b.n, a.n)
 	})
-
-	opts.Debugf("after %v\n", freqs)
 
 	a := freqs[0].id
 	b := freqs[1].id
@@ -79,13 +75,9 @@ func (s solution) Part2(input []string, opts solver.Options) (string, error) {
 		freqs = append(freqs, Freq{id, n})
 	})
 
-	opts.Debugf("before %v\n", freqs)
-
 	slices.SortFunc(freqs, func(a, b Freq) int {
 		return cmp.Compare(a.n, b.n)
 	})
-
-	opts.Debugf("after %v\n", freqs)
 
 	a := freqs[0].id
 	b := freqs[1].id
