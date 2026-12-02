@@ -2,6 +2,7 @@
 package solver
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -9,10 +10,9 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"strings"
 	"time"
-        "bufio"
-        "strings"
-        "unicode"
+	"unicode"
 
 	log "github.com/obalunenko/logger"
 )
@@ -23,7 +23,6 @@ var (
 	// ErrUnauthorized returns when session is empty or invalid.
 	ErrUnauthorized = errors.New("unauthorized")
 )
-
 
 // ClientDo provides the interface for custom HTTP client implementations.
 type ClientDo interface {
@@ -77,31 +76,31 @@ func GetInput(ctx context.Context, y string, d string, session string) ([]byte, 
 	}
 }
 
-
+// ReadLines reads the lines from the Reader. It strips trailing whitespace. Returns a slice of strings where each element is a line.
 func ReadLines(r io.Reader) ([]string, error) {
-    rdr := bufio.NewReader(r)
+	rdr := bufio.NewReader(r)
 
-    var lines = make([]string, 0)
+	var lines = make([]string, 0)
 
-    const newline = byte('\n')
+	const newline = byte('\n')
 
-    line, err := rdr.ReadString(newline)
+	line, err := rdr.ReadString(newline)
 
-    for err == nil {
-        lines = append(lines, strings.TrimRightFunc(line, unicode.IsSpace))
+	for err == nil {
+		lines = append(lines, strings.TrimRightFunc(line, unicode.IsSpace))
 
-        line, err = rdr.ReadString(newline)
-    }
+		line, err = rdr.ReadString(newline)
+	}
 
-    switch {
-        case err == io.EOF:
-			lines = append(lines, strings.TrimRightFunc(line, unicode.IsSpace))
-			return lines, nil
-        case err != nil:
-            return []string{}, err
-        default:
-            return lines, nil
-    }
+	switch {
+	case err == io.EOF:
+		lines = append(lines, strings.TrimRightFunc(line, unicode.IsSpace))
+		return lines, nil
+	case err != nil:
+		return []string{}, err
+	default:
+		return lines, nil
+	}
 }
 
 // createInputReq creates an HTTP request for retrieving the Advent of Code
