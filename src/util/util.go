@@ -1,3 +1,4 @@
+// Provides general utilities
 package util
 
 import (
@@ -12,6 +13,7 @@ type Number interface {
 	constraints.Integer | constraints.Float
 }
 
+// Sign returns the sign of a Number. Either -1 for negative, 0 for 0 and 1 for positive numbers.
 func Sign[T Number](val T) T {
 	if val == 0 {
 		return 0
@@ -19,6 +21,7 @@ func Sign[T Number](val T) T {
 	return val / Abs(val)
 }
 
+// Abs returns the absolute value of a Number. Always positive (or 0).
 func Abs[T Number](val T) T {
 	if val < T(0) {
 		return -val
@@ -26,6 +29,7 @@ func Abs[T Number](val T) T {
 	return val
 }
 
+// IIf acts like the ternary `?:` operator, the yes value is returned when condition is true, no is returned otherwise
 func IIf[T any](condition bool, yes, no T) T {
 	if condition {
 		return yes
@@ -33,6 +37,7 @@ func IIf[T any](condition bool, yes, no T) T {
 	return no
 }
 
+// Humanize makes a large integer more humanly readable by using K/M/G suffixes accordingly
 func Humanize(val int) string {
 	if val < 1000 {
 		return fmt.Sprint(val)
@@ -51,6 +56,7 @@ func Humanize(val int) string {
 	return fmt.Sprintf("%vG", val/1000)
 }
 
+// Max returns the largest of all provided Number values.
 func Max[T Number](values ...T) T {
 	if len(values) == 0 {
 		panic("need at least one value")
@@ -70,6 +76,7 @@ func Max[T Number](values ...T) T {
 	return best
 }
 
+// Min returns the smallest of all provided Number values
 func Min[T Number](values ...T) T {
 	if len(values) == 0 {
 		panic("need at least one value")
@@ -89,17 +96,17 @@ func Min[T Number](values ...T) T {
 	return best
 }
 
-// greatest common divisor (GCD) via Euclidean algorithm
+// GCD returns the greatest common divisor (GCD) via Euclidean algorithm
 func GCD(a, b int) int {
 	for b != 0 {
-			t := b
-			b = a % b
-			a = t
+		t := b
+		b = a % b
+		a = t
 	}
 	return a
 }
 
-// find Least Common Multiple (LCM) via GCD
+// LCM finds the Least Common Multiple (LCM) via GCD
 func LCM(a, b int, integers ...int) int {
 	result := a * b / GCD(a, b)
 
@@ -110,6 +117,8 @@ func LCM(a, b int, integers ...int) int {
 	return result
 }
 
+// ExtractInts returns all integers in the string as a slice. A substring is considered an integer if it matches `[-+]?[0-9]+`.
+// Any errors in parsing the ints will cause a panic.
 func ExtractInts(line string) []int {
 	values, err := StringsToInts(ExtractRegex("[-+]?[0-9]+", line))
 	if err != nil {
@@ -118,10 +127,12 @@ func ExtractInts(line string) []int {
 	return values
 }
 
+// ExtractRegex returns all substrings that match a regexp pattern.
 func ExtractRegex(pattern, line string) []string {
 	return regexp.MustCompile(pattern).FindAllString(line, -1)
 }
 
+// StringsToInts transformts a slice of string into a slice of int, each string corresponding to an int in the output. Any error will result in a nil list and the parse error being returned.
 func StringsToInts(values []string) ([]int, error) {
 	ints := []int{}
 	for _, value := range values {
@@ -133,6 +144,8 @@ func StringsToInts(values []string) ([]int, error) {
 	}
 	return ints, nil
 }
+
+// StringToInt converts a string to an int. Will return an error if there is an issue.
 func StringToInt(value string) (int, error) {
 	return strconv.Atoi(value)
 }
