@@ -206,3 +206,13 @@ func (l Location) OrthoNeejbers() Locations {
 		New(xm, yt), New(xr, ym), New(xm, yb), New(xl, ym),
 	}
 }
+
+// Rotate90 rotates the Location 90 degrees around the origin n times.
+func (l Location) Rotate90(n int) Location {
+	n = (n%4 + 4) % 4 // make sure we have 0, 1, 2 or 3
+	rot := l.Add(New(0, 0))
+	for r := 0; r < n; r++ {
+		rot = New(rot.Y, -rot.X)
+	}
+	return rot
+}

@@ -83,6 +83,28 @@ func (s Set[T]) Len() int {
 	return len(s.contents)
 }
 
+// IsEmpty checks if the Set is empty or not
+func (s Set[T]) IsEmpty() bool {
+	return len(s.contents) == 0
+}
+
+// Equals checks if this and the other Set have exactly the same values.
+func (s *Set[T]) Equals(other *Set[T]) bool {
+	if s.Len() != other.Len() {
+		return false
+	}
+
+	same := true
+	s.ForEachStopping(func(v T) bool {
+		if !other.Has(v) {
+			same = false
+		}
+		return same
+	})
+
+	return same
+}
+
 // Remove removes the value from the Set and returns the Set for fluent access. If the value was not present, nothing changes.
 func (s *Set[T]) Remove(value T) *Set[T] {
 	delete((*s).contents, value)
