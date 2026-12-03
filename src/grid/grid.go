@@ -7,12 +7,15 @@ import (
 )
 
 type (
+	// A Grid of values. Positions are determined by Location. A default value can be provided.
 	Grid[T any] struct {
 		defaultFunc DefaultFunction[T]
 		data        map[L.Location]T
 	}
 
+	// DefaultFunction provides a default value for a Location or gives an error when the Location is considered invalid.
 	DefaultFunction[T any] func(loc L.Location) (T, error)
+	// ForEachFunction consumes a Location and its associated value.
 	ForEachFunction[T any] func(loc L.Location, value T)
 )
 
@@ -114,6 +117,7 @@ func (g *Grid[T]) Len() int {
 	return len(g.data)
 }
 
+// Print prints the Grid to stdout with "." for unknown/error values and a string representation of the actual value otherwise.
 func (g *Grid[T]) Print() {
 	g.PrintFunc(func(val T, err error) string {
 		if err != nil {
@@ -123,12 +127,14 @@ func (g *Grid[T]) Print() {
 	})
 }
 
+// PrintFunc prints each cell based on the stringer transformation of the specifc value and error. Values are presented row by row according to the Bounds of the Grid.
 func (g *Grid[T]) PrintFunc(stringer func(T, error) string) {
-	g.PrintFuncWithLoc(func (_ L.Location, v T, err error) string {
+	g.PrintFuncWithLoc(func(_ L.Location, v T, err error) string {
 		return stringer(v, err)
 	})
 }
 
+// PrintFuncWithLoc prints each cell based on the stringer transformation of the specific Location, value and error. Locations and values are presented according to the Bounds of the Grid.
 func (g *Grid[T]) PrintFuncWithLoc(stringer func(L.Location, T, error) string) {
 	bounds, err := g.Bounds()
 
@@ -140,6 +146,7 @@ func (g *Grid[T]) PrintFuncWithLoc(stringer func(L.Location, T, error) string) {
 	g.PrintBoundsFuncWithLoc(bounds, stringer)
 }
 
+// PrintBoundsFuncWithLoc prints each cell of the bounds based on the stringer transformation fo the specific Location, value and error. Locations, values and errors are presented according to the provided Bounds.
 func (g *Grid[T]) PrintBoundsFuncWithLoc(bounds Bounds, stringer func(L.Location, T, error) string) {
 	min := bounds.TopLeft()
 	max := bounds.BottomRight()
