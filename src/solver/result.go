@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"os"
+	"runtime/pprof"
 	"time"
 )
 
@@ -43,12 +46,23 @@ func (r *Result) AddAnswers(s Solver, input []string, ctx context.Context) error
 		elapsed = false
 	}
 
+	profile, doprofile := ctx.Value("profile").(string)
+
 	durations := []time.Duration{}
 
 	debug, dok := ctx.Value("debug").(bool)
 	opts := Options{dok && debug}
 
 	var start time.Time
+
+	if doprofile {
+		f, err := os.Create(profile)
+		if err != nil {
+			log.Fatal(err)
+		}
+		pprof.StartCPUProfile(f)
+		defer pprof.StopCPUProfile()
+	}
 
 	opts.Debugf("===== BEGIN DAY %v PART 1 =====\n", s.Day())
 	if elapsed {
