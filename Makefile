@@ -2,6 +2,7 @@ NAME:=goaoc
 BIN_DIR:=./bin
 PROG:=$(BIN_DIR)/$(NAME)
 IMAGE:=goaoc:latest
+IMAGE_STAMP:=$(BIN_DIR)/.image-stamp
 
 GOFILES:=$(shell find src/ -type f -name "*.go")
 
@@ -23,11 +24,14 @@ $(PROG): $(GOFILES)
 	DOCKER_BUILDKIT=1 docker build --target bin --output $(BIN_DIR)/ .
 	touch $(PROG)
 
-build-run: $(PROG)
+build-run: $(IMAGE_STAMP)
+
+$(IMAGE_STAMP): $(PROG) Dockerfile.run
 	docker build -f Dockerfile.run -t $(IMAGE) .
+	touch $@
 
 clean:
-	rm -f $(PROG)
+	rm -f $(PROG) $(IMAGE_STAMP)
 
 # --- argument checks -------------------------------------------------------
 check-year:

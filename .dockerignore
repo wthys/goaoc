@@ -1,0 +1,17 @@
+# VCS and editor files
+.git
+.gitignore
+.vscode
+*.swo
+*.swp
+
+# secrets (e.g. AOC_SESSION)
+.env
+
+# puzzle data, only used on the host (Makefile pipes it into the container)
+inputs
+examples
+
+# not needed inside either build
+Makefile
+*.md
