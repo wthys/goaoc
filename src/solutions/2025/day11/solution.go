@@ -2,13 +2,11 @@ package day11
 
 import (
 	"fmt"
-	"slices"
 
+	S "github.com/wthys/goaoc/collections/set"
+	PF "github.com/wthys/goaoc/pathfinding"
 	"github.com/wthys/goaoc/solver"
 	"github.com/wthys/goaoc/util"
-	PF "github.com/wthys/goaoc/pathfinding"
-	S "github.com/wthys/goaoc/collections/set"
-	D "github.com/wthys/goaoc/collections/defaultmap"
 )
 
 type solution struct{}
@@ -63,73 +61,13 @@ func (s solution) Part2(input []string, opts solver.Options) (string, error) {
 		connections, _ = readInput(extraExample)
 	}
 
-
-	nextnodes := S.New("svr")
-	toplevels := D.ForKey("svr", func() *S.Set[int] {
-		return S.NewFor(0)
-	})
-	toplevels.Get("svr").Add(0)
-	for nextnodes.Len() > 0 {
-		newnext := S.NewFor("svr")
-		nextnodes.ForEach(func(node string) {
-			lvls := toplevels.Get(node)
-			lvl := slices.Max(lvls.Values())
-			for _, neejber := range connections.Neejbers(node) {
-				toplevels.Get(neejber).Add(lvl + 1)
-				newnext.Add(neejber)
-			}
-		})
-
-		nextnodes = newnext
-	}
-	
-	levels := map[string]int{}
-	toplevels.ForEach(func(key string, lvls *S.Set[int]) {
-		if lvls.Len() > 0 {
-			lvl := slices.Max(lvls.Values())
-			levels[key] = lvl
-		}
-	})
-
-
-	for _, node := range []string{"svr", "fft", "dac", "out"} {
-		opts.Debugf("%v @ %v / %v\n", node, toplevels.Get(node), levels[node])
+	via := func(a, b string) int {
+		return connections.CountPaths("svr", a) *
+			connections.CountPaths(a, b) *
+			connections.CountPaths(b, "out")
 	}
 
-
-
-	bfs := PF.ConstructBreadthFirst("svr", connections.NeejberFunc())
-	dacbfs := PF.ConstructBreadthFirst("dac", connections.NeejberFunc())
-	fftbfs := PF.ConstructBreadthFirst("fft", connections.NeejberFunc())
-
-	svrfft := 0
-	fftlvl, _ := levels["fft"]
-	bfs.AllPathsFuncVisited("fft", func(path []string) {
-		svrfft += 1
-	}, func(_ []string, next string) bool {
-		return levels[next] > fftlvl
-	})
-
-	opts.Debugf("svr -> fft: %v\n", svrfft)
-
-	fftdac := 0
-	daclvl, _ := levels["dac"]
-	fftbfs.AllPathsFuncVisited("dac", func(path []string) {
-		fftdac += 1
-	}, func (_ []string, next string) bool {
-		return levels[next] > daclvl
-	})
-
-	opts.Debugf("fft -> dac: %v\n", fftdac)
-
-	dacout := 0
-	dacbfs.AllPathsFunc("out", func(path []string) {
-		dacout += 1
-	})
-
-	opts.Debugf("dac -> out: %v\n", dacout)
-
-	return solver.Solved(svrfft * fftdac * dacout)
+	return solver.Solved(via("fft", "dac") + via("dac", "fft"))
 }
 
 type (
@@ -145,7 +83,7 @@ func (con Connections) Neejbers(device string) []string {
 }
 
 func (con Connections) NeejberFunc() PF.NeejberFunc[string] {
-	return func (node string) []string {
+	return func(node string) []string {
 		return con.Neejbers(node)
 	}
 }
@@ -175,4 +113,26 @@ func readInput(input []string) (Connections, error) {
 	}
 
 	return connections, nil
+}
+
+// CountPaths returns the number of distinct paths from -> to.
+// Assumes the graph is acyclic.
+func (con Connections) CountPaths(from, to string) int {
+	memo := map[string]int{}
+	var count func(node string) int
+	count = func(node string) int {
+		if node == to {
+			return 1
+		}
+		if v, ok := memo[node]; ok {
+			return v
+		}
+		total := 0
+		for _, next := range con.Neejbers(node) {
+			total += count(next)
+		}
+		memo[node] = total
+		return total
+	}
+	return count(from)
 }
