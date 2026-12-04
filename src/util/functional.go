@@ -1,10 +1,9 @@
 package util
 
-
 type (
-	ForEachFunction[T any] func(T)
- 	ForEachErrorFunction[T any] func(T) error
- 	ForEachStoppingFunction[T any] func(T) bool
+	ForEachFunction[T any]         func(T)
+	ForEachErrorFunction[T any]    func(T) error
+	ForEachStoppingFunction[T any] func(T) bool
 )
 
 func PermutationDo[T any](k int, values []T, doer func(permutation []T)) {
@@ -40,9 +39,9 @@ func PermutationDo[T any](k int, values []T, doer func(permutation []T)) {
 func CombinationDo[T any](values []T, k int, doer func([]T)) {
 	if k == 0 {
 		doer([]T{})
-		return;
+		return
 	}
-	
+
 	for _, v := range values {
 		CombinationDo(values, k-1, func(km1 []T) {
 			doer(append([]T{v}, km1...))
@@ -53,18 +52,38 @@ func CombinationDo[T any](values []T, k int, doer func([]T)) {
 func CombinationNoRepeatDo[T any](values []T, k int, doer func([]T)) {
 	if k == 0 {
 		doer([]T{})
-		return;
+		return
 	}
-
-	if len(values) < k {
+	n := len(values)
+	if k < 0 || n < k {
 		return
 	}
 
-	for idx, v := range values {
-		vals := append([]T{}, values[idx+1:]...)
-		CombinationNoRepeatDo(vals, k-1, func(km1 []T) {
-			doer(append([]T{v}, km1...))
-		})
+	// idx holds the current combination as ascending indices into values
+	idx := make([]int, k)
+	for i := range idx {
+		idx[i] = i
+	}
+
+	for {
+		combo := make([]T, k) // fresh slice, so callers may retain it
+		for i, j := range idx {
+			combo[i] = values[j]
+		}
+		doer(combo)
+
+		// find the rightmost index that can still be advanced
+		i := k - 1
+		for i >= 0 && idx[i] == n-k+i {
+			i--
+		}
+		if i < 0 {
+			return
+		}
+		idx[i]++
+		for j := i + 1; j < k; j++ {
+			idx[j] = idx[j-1] + 1
+		}
 	}
 }
 
