@@ -66,7 +66,9 @@ func (s solution) Part2(input []string, opts solver.Options) (string, error) {
 		b := locs[1]
 		diff := b.Subtract(a).Rotate90(1)
 
-		opts.Debugf(" checking %v->%v, adding %v", a, b, diff)
+		opts.IfDebugDo(func(_ solver.Options) {
+			opts.Debugf(" checking %v->%v, adding %v", a, b, diff)
+		})
 
 		c := b.Add(diff)
 		d := a.Add(diff)
