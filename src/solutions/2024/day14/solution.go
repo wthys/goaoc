@@ -3,7 +3,6 @@ package day14
 import (
 	"fmt"
 
-	S "github.com/wthys/goaoc/collections/set"
 	G "github.com/wthys/goaoc/grid"
 	L "github.com/wthys/goaoc/location"
 	"github.com/wthys/goaoc/solver"
@@ -66,60 +65,29 @@ func (s solution) Part2(input []string, opts solver.Options) (string, error) {
 		return solver.Error(err)
 	}
 
-	PATTERN_SIZE := 9
-	firstCheck := L.Locations{}
-	for n := range 2 {
-		for m := range 2 {
-			firstCheck = append(firstCheck, L.New(n, m).Scale(PATTERN_SIZE-1))
-		}
-	}
+	var grid [MAP_HEIGHT][MAP_WIDTH]bool
 
-	secondCheck := L.Locations{}
-	for n := range PATTERN_SIZE {
-		for m := range PATTERN_SIZE {
-			secondCheck = append(secondCheck, L.New(n, m))
-		}
-	}
-
-	searchPatterns := []*S.Set[L.Location]{}
-	for x := range MAP_WIDTH - PATTERN_SIZE {
-		for y := range MAP_HEIGHT - PATTERN_SIZE {
-			root := L.New(x, y)
-			searchPatterns = append(searchPatterns, createSearchPattern(root, firstCheck))
-		}
-	}
-
-	waitTime := 0
-	found := false
-	for !found {
+	// Robot positions repeat after MAP_WIDTH*MAP_HEIGHT steps,
+	// so there is no point searching beyond that.
+	for waitTime := 0; waitTime < MAP_WIDTH*MAP_HEIGHT; waitTime++ {
 		opts.Debugf("__ checking %v __\n", waitTime)
-		moved := robots.MoveN(waitTime)
 
-		locs := S.New(moved.Positions()...)
-
-		for _, search := range searchPatterns {
-			if search.Subtract(locs).Len() == 0 {
-				b := G.BoundsFromSlice(search.Values())
-
-				doubleCheck := createSearchPattern(b.TopLeft(), secondCheck)
-
-				if doubleCheck.Subtract(locs).Len() == 0 {
-					found = true
-					break
-				}
-			}
+		grid = [MAP_HEIGHT][MAP_WIDTH]bool{} // reset
+		for _, r := range robots {
+			x := mod(r.Pos.X+r.Dir.X*waitTime, MAP_WIDTH)
+			y := mod(r.Pos.Y+r.Dir.Y*waitTime, MAP_HEIGHT)
+			grid[y][x] = true
 		}
 
-		if found {
+		if hasSquare(&grid) {
 			opts.IfDebugDo(func(_ solver.Options) {
-				visualizeRobots(moved)
+				visualizeRobots(robots.MoveN(waitTime))
 			})
-			break
+			return solver.Solved(waitTime)
 		}
-		waitTime++
 	}
 
-	return solver.Solved(waitTime)
+	return solver.Error(fmt.Errorf("no pattern found within %d steps", MAP_WIDTH*MAP_HEIGHT))
 }
 
 type (
@@ -137,15 +105,8 @@ const (
 
 func (r Robot) MoveN(n int) Robot {
 	newPos := r.Pos.Add(r.Dir.Scale(n))
-	for newPos.X < 0 {
-		newPos.X += MAP_WIDTH
-	}
-	newPos.X = newPos.X % MAP_WIDTH
-
-	for newPos.Y < 0 {
-		newPos.Y += MAP_HEIGHT
-	}
-	newPos.Y = newPos.Y % MAP_HEIGHT
+	newPos.X = mod(newPos.X, MAP_WIDTH)
+	newPos.Y = mod(newPos.Y, MAP_HEIGHT)
 	return Robot{newPos, r.Dir}
 }
 
@@ -154,7 +115,7 @@ func (r Robot) Move() Robot {
 }
 
 func (robots Robots) MoveN(n int) Robots {
-	rs := Robots{}
+	rs := make(Robots, 0, len(robots))
 	for _, r := range robots {
 		rs = append(rs, r.MoveN(n))
 	}
@@ -216,10 +177,30 @@ func parseInput(input []string) (Robots, error) {
 	return robots, nil
 }
 
-func createSearchPattern(loc L.Location, pattern L.Locations) *S.Set[L.Location] {
-	search := S.New[L.Location]()
-	for _, p := range pattern {
-		search.Add(loc.Add(p))
+const P = 9 // PATTERN_SIZE
+
+func mod(a, m int) int { return ((a % m) + m) % m }
+
+func hasSquare(g *[MAP_HEIGHT][MAP_WIDTH]bool) bool {
+	for y := 0; y+P <= MAP_HEIGHT; y++ {
+		for x := 0; x+P <= MAP_WIDTH; x++ {
+			// cheap corner check first
+			if !(g[y][x] && g[y][x+P-1] && g[y+P-1][x] && g[y+P-1][x+P-1]) {
+				continue
+			}
+			ok := true
+			for dy := 0; dy < P && ok; dy++ {
+				for dx := 0; dx < P; dx++ {
+					if !g[y+dy][x+dx] {
+						ok = false
+						break
+					}
+				}
+			}
+			if ok {
+				return true
+			}
+		}
 	}
-	return search
+	return false
 }
