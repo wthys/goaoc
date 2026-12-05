@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	S "github.com/wthys/goaoc/collections/set"
 	"github.com/wthys/goaoc/solver"
 	"github.com/wthys/goaoc/util"
 )
@@ -33,18 +32,24 @@ func (s solution) Part1(input []string, opts solver.Options) (string, error) {
 	sectors := dm.Sectors()
 	opts.Debugf("START : %v\n", sectors)
 
-	for true {
+	gapHint := 0 // everything before this index is a file, never a gap
+	for {
 		firstGapIndex := -1
-		for idx, sector := range slices.All(sectors) {
-			if sector.id < 0 {
+		for idx := gapHint; idx < len(sectors); idx++ {
+			if sectors[idx].id < 0 {
 				firstGapIndex = idx
 				break
 			}
 		}
+		if firstGapIndex < 0 {
+			break
+		}
+		gapHint = firstGapIndex
 
+		// trailing entries are gaps (merged by Compact), so this is O(1)
 		lastSectorIndex := len(sectors)
-		for idx, sector := range slices.Backward(sectors) {
-			if sector.id >= 0 {
+		for idx := len(sectors) - 1; idx >= 0; idx-- {
+			if sectors[idx].id >= 0 {
 				lastSectorIndex = idx
 				break
 			}
@@ -56,15 +61,7 @@ func (s solution) Part1(input []string, opts solver.Options) (string, error) {
 			break
 		}
 
-		// lets exchange
-		left, right := sectors[firstGapIndex].Exchange(sectors[lastSectorIndex])
-		sectors = Sectors(slices.Concat(
-			sectors[:firstGapIndex],
-			left,
-			sectors[firstGapIndex+1:lastSectorIndex],
-			right,
-			sectors[lastSectorIndex+1:],
-		)).Compact()
+		sectors = sectors.ExchangeAt(firstGapIndex, lastSectorIndex)
 	}
 
 	opts.Debugf("AFTER : %v\n", sectors)
@@ -79,52 +76,33 @@ func (s solution) Part2(input []string, opts solver.Options) (string, error) {
 	}
 
 	sectors := dm.Sectors()
-	seen := S.New[int]()
+	maxID := (len(dm)+1)/2 - 1
+	hi := len(sectors) - 1 // upper bound for where the next file can be
 
-	for true {
-		lastFileIndex := len(sectors)
-		for idx, sector := range slices.Backward(sectors) {
-			if seen.Has(sector.id) {
-				continue
-			}
-			if sector.id >= 0 {
-				lastFileIndex = idx
-				break
-			}
-		}
+	for id := maxID; id >= 0; id-- {
+		hi = min(hi, len(sectors)-1)
 
-		if lastFileIndex >= len(sectors) {
-			break
+		lastFileIndex := hi
+		for sectors[lastFileIndex].id != id {
+			lastFileIndex--
 		}
+		hi = lastFileIndex // a split to the left shifts the next file by at most +1, never past this
 
 		fileToMove := sectors[lastFileIndex]
-		seen.Add(fileToMove.id)
 		opts.Debugf("COMPACTING %v : %v\n", fileToMove.id, sectors)
 
 		firstSuitableGapIndex := -1
-		for idx, sector := range slices.All(sectors) {
-			if sector.id >= 0 {
-				continue
-			}
-			if sector.length >= fileToMove.length {
+		for idx := 0; idx < lastFileIndex; idx++ {
+			if sectors[idx].id < 0 && sectors[idx].length >= fileToMove.length {
 				firstSuitableGapIndex = idx
 				break
 			}
 		}
-
-		if firstSuitableGapIndex < 0 || firstSuitableGapIndex >= lastFileIndex {
+		if firstSuitableGapIndex < 0 {
 			continue
 		}
-		suitableGap := sectors[firstSuitableGapIndex]
 
-		left, right := suitableGap.Exchange(fileToMove)
-		sectors = Sectors(slices.Concat(
-			sectors[:firstSuitableGapIndex],
-			left,
-			sectors[firstSuitableGapIndex+1:lastFileIndex],
-			right,
-			sectors[lastFileIndex+1:],
-		)).Compact()
+		sectors = sectors.ExchangeAt(firstSuitableGapIndex, lastFileIndex)
 	}
 
 	return solver.Solved(sectors.Checksum())
@@ -188,7 +166,7 @@ func (sectors Sectors) Compact() Sectors {
 		return sectors
 	}
 
-	compacted := Sectors{}
+	compacted := make(Sectors, 0, len(sectors))
 	newSector := sectors[0]
 	lastId := newSector.id
 	for _, sector := range sectors[1:] {
@@ -251,6 +229,29 @@ func (left Sector) Exchange(right Sector) ([]Sector, []Sector) {
 		sector(right.id, right.length-left.length),
 		sector(-1, left.length),
 	}
+}
+
+// mergeAt merges sectors[i] into sectors[i-1] when both have the same id.
+func (sectors Sectors) mergeAt(i int) Sectors {
+	if i <= 0 || i >= len(sectors) || sectors[i].id != sectors[i-1].id {
+		return sectors
+	}
+	sectors[i-1].length += sectors[i].length
+	return slices.Delete(sectors, i, i+1)
+}
+
+// ExchangeAt exchanges the gap at gi with the file at fi (gi < fi) in place,
+// then merges only the boundaries the exchange can have made adjacent.
+func (sectors Sectors) ExchangeAt(gi, fi int) Sectors {
+	left, right := sectors[gi].Exchange(sectors[fi])
+	sectors = slices.Replace(sectors, fi, fi+1, right...)
+	sectors = slices.Replace(sectors, gi, gi+1, left...)
+
+	rs := fi + len(left) - 1                   // start of the right block after the left edit
+	sectors = sectors.mergeAt(rs + len(right)) // highest index first,
+	sectors = sectors.mergeAt(rs)              // so lower indices stay valid
+	sectors = sectors.mergeAt(gi + len(left))
+	return sectors.mergeAt(gi)
 }
 
 func parseInput(input []string) (DiskMap, error) {
