@@ -12,6 +12,8 @@ NOWDAY:=$(shell TZ="EST" date '+%e' | sed 's/^\s\+//')
 
 DOCKERRUN=docker run --rm -i --env AOC_SESSION --env DEBUG --env ELAPSED ${AOC_RUNOPTS} $(IMAGE)
 
+EXAMPLE ?= day$(DAY).txt
+
 .PHONY: all build build-run clean check-year check-day \
         run run-bare run-all example example-bare diy-run diy-run-bare \
         today today-example today-all
@@ -48,10 +50,10 @@ run-bare: check-year check-day $(PROG)
 	@$(PROG) input $(YEAR) $(DAY) | $(PROG) run ${AOC_RUNOPTS} $(ELAPSEDOPTS) $(YEAR) $(DAY)
 
 example: check-year check-day build-run $(PROG)
-	@cat examples/$(YEAR)/day$(DAY).txt | $(DOCKERRUN) $(YEAR) $(DAY)
+	@cat examples/$(YEAR)/$(EXAMPLE) | $(DOCKERRUN) $(YEAR) $(DAY)
 
 example-bare: check-year check-day $(PROG)
-	@cat examples/$(YEAR)/day$(DAY).txt | $(PROG) run ${AOC_RUNOPTS} $(ELAPSEDOPTS) $(YEAR) $(DAY)
+	@cat examples/$(YEAR)/$(EXAMPLE) | $(PROG) run ${AOC_RUNOPTS} $(ELAPSEDOPTS) $(YEAR) $(DAY)
 
 diy-run: check-year check-day build-run $(PROG)
 	@$(DOCKERRUN) $(YEAR) $(DAY)
