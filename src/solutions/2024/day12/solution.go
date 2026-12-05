@@ -117,47 +117,31 @@ func parseInput(input []string) (*G.Grid[rune], error) {
 }
 
 func regions(g *G.Grid[rune]) Regions {
-	regions := Regions{}
-	findRegion := func(loc L.Location) *S.Set[L.Location] {
-		for _, reg := range regions {
-			if reg.Has(loc) {
-				return reg
-			}
-		}
-		return nil
-	}
-
-	g.ForEach(func(loc L.Location, v rune) {
-		if v == '.' {
+	out := Regions{}
+	seen := map[L.Location]bool{}
+	g.ForEach(func(start L.Location, v rune) {
+		if v == '.' || seen[start] {
 			return
 		}
-
-		if findRegion(loc) != nil {
-			return
-		}
-
-		region := S.New(loc)
-		for _, neejber := range loc.OrthoNeejbers() {
-			p, _ := g.Get(neejber)
-			if p != v {
-				continue
-			}
-			reg := findRegion(neejber)
-			if reg != nil {
-				region.AddAll(reg.Values())
+		seen[start] = true
+		cells := []L.Location{start}
+		for i := 0; i < len(cells); i++ { // slice doubles as the queue
+			for _, n := range cells[i].OrthoNeejbers() {
+				if seen[n] {
+					continue
+				}
+				if p, _ := g.Get(n); p != v {
+					continue
+				}
+				seen[n] = true
+				cells = append(cells, n)
 			}
 		}
-
-		newRegions := Regions{}
-		for _, reg := range regions {
-			if reg.Subtract(region).Len() > 0 {
-				newRegions = append(newRegions, reg)
-			}
-		}
-
-		regions = append(newRegions, region)
+		region := S.New[L.Location]()
+		region.AddAll(cells)
+		out = append(out, region)
 	})
-	return regions
+	return out
 }
 
 func edge(region *S.Set[L.Location]) *S.Set[L.Location] {
@@ -170,79 +154,12 @@ func edge(region *S.Set[L.Location]) *S.Set[L.Location] {
 }
 
 func countDirectedSides(region *S.Set[L.Location], dir L.Location) int {
-	grid := G.WithDefault('.')
-	E := edge(region)
-
-	bounds, _ := grid.Bounds()
-	E.ForEach(func(loc L.Location) {
-		bounds = bounds.Accomodate(loc)
+	d := dir.Unit()
+	sides := G.WithDefault('.')
+	region.ForEach(func(loc L.Location) {
+		if !region.Has(L.New(loc.X-d.X, loc.Y-d.Y)) {
+			sides.Set(loc, '1')
+		}
 	})
-
-	detect := func(prev int, loc L.Location) (int, bool) {
-		if region.Has(loc) {
-			return 2, prev == 1
-		}
-
-		if E.Has(loc) {
-			return 1, false
-		}
-
-		return 0, false
-	}
-
-	tl := bounds.TopLeft()
-	br := bounds.BottomRight()
-
-	switch dir.Unit() {
-	case L.New(1, 0): //LR
-		for y := tl.Y; y <= br.Y; y++ {
-			prev := 0
-			side := false
-			for x := tl.X; x <= br.X; x++ {
-				loc := L.New(x, y)
-				prev, side = detect(prev, loc)
-				if side {
-					grid.Set(loc, '1')
-				}
-			}
-		}
-	case L.New(-1, 0): //RL
-		for y := tl.Y; y <= br.Y; y++ {
-			prev := 0
-			side := false
-			for x := br.X; x >= tl.X; x-- {
-				loc := L.New(x, y)
-				prev, side = detect(prev, loc)
-				if side {
-					grid.Set(loc, '1')
-				}
-			}
-		}
-	case L.New(0, 1): //TB
-		for x := tl.X; x <= br.X; x++ {
-			prev := 0
-			side := false
-			for y := tl.Y; y <= br.Y; y++ {
-				loc := L.New(x, y)
-				prev, side = detect(prev, loc)
-				if side {
-					grid.Set(loc, '1')
-				}
-			}
-		}
-	case L.New(0, -1): //BT
-		for x := tl.X; x <= br.X; x++ {
-			prev := 0
-			side := false
-			for y := br.Y; y >= tl.Y; y-- {
-				loc := L.New(x, y)
-				prev, side = detect(prev, loc)
-				if side {
-					grid.Set(loc, '1')
-				}
-			}
-		}
-	}
-
-	return len(regions(grid))
+	return len(regions(sides))
 }
