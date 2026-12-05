@@ -2,7 +2,6 @@ package day7
 
 import (
 	"fmt"
-	"strconv"
 
 	"github.com/wthys/goaoc/solver"
 	"github.com/wthys/goaoc/util"
@@ -27,26 +26,7 @@ func (s solution) Part1(input []string, opts solver.Options) (string, error) {
 	if err != nil {
 		return solver.Error(err)
 	}
-
-	total := 0
-	for _, calibration := range calibrations {
-		valid := 0
-		util.CombinationDo([]string{"+", "*"}, len(calibration.nums)-1, func(cand []string) {
-			if valid > 0 {
-				return
-			}
-
-			if calibration.value == evaluate(cand, calibration.nums) {
-				valid += 1
-			}
-		})
-
-		if valid > 0 {
-			total += calibration.value
-		}
-	}
-
-	return solver.Solved(total)
+	return solver.Solved(sumSolvable(calibrations, false))
 }
 
 func (s solution) Part2(input []string, opts solver.Options) (string, error) {
@@ -54,26 +34,40 @@ func (s solution) Part2(input []string, opts solver.Options) (string, error) {
 	if err != nil {
 		return solver.Error(err)
 	}
+	return solver.Solved(sumSolvable(calibrations, true))
+}
 
+func sumSolvable(calibrations Calibrations, concat bool) int {
 	total := 0
-	for _, calibration := range calibrations {
-		valid := 0
-		util.CombinationDo([]string{"+", "*", "|"}, len(calibration.nums)-1, func(cand []string) {
-			if valid > 0 {
-				return
-			}
-
-			if calibration.value == evaluate(cand, calibration.nums) {
-				valid += 1
-			}
-		})
-
-		if valid > 0 {
-			total += calibration.value
+	for _, c := range calibrations {
+		if solvable(c.value, c.nums, 1, c.nums[0], concat) {
+			total += c.value
 		}
 	}
+	return total
+}
 
-	return solver.Solved(total)
+func solvable(target int, nums []int, idx int, total int, concat bool) bool {
+	if total > target {
+		return false // prune: totals never decrease
+	}
+	if idx == len(nums) {
+		return total == target
+	}
+
+	n := nums[idx]
+	return solvable(target, nums, idx+1, total+n, concat) ||
+		solvable(target, nums, idx+1, total*n, concat) ||
+		(concat && solvable(target, nums, idx+1, concatenate(total, n), concat))
+}
+
+// concatenate(12, 345) == 12345, without string conversion
+func concatenate(left, right int) int {
+	pow := 10
+	for pow <= right {
+		pow *= 10
+	}
+	return left*pow + right
 }
 
 type Calibrations []Calibration
@@ -81,27 +75,6 @@ type Calibrations []Calibration
 type Calibration struct {
 	value int
 	nums  []int
-}
-
-func operate(oper string, left int, right int) int {
-	if oper == "+" {
-		return left + right
-	}
-
-	if oper == "|" {
-		n, _ := strconv.Atoi(fmt.Sprintf("%v%v", left, right))
-		return n
-	}
-
-	return left * right
-}
-
-func evaluate(operators []string, nums []int) int {
-	total := nums[0]
-	for idx, oper := range operators {
-		total = operate(oper, total, nums[idx+1])
-	}
-	return total
 }
 
 func parseInput(input []string) (Calibrations, error) {
