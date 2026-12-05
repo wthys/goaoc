@@ -8,6 +8,8 @@ import (
 	"os"
 	"runtime/pprof"
 	"time"
+
+	"github.com/wthys/goaoc/util"
 )
 
 // Result contains the result of a Solver.
@@ -32,8 +34,9 @@ func (r Result) String() string {
 		r.Name = Unknown
 	}
 
-	if r.Elapsed != nil && len(r.Elapsed) == 2 {
-		return fmt.Sprintf("%v\t%v\t%v\t%v\t%v", r.Name, r.Part1, r.Part2, r.Elapsed[0], r.Elapsed[1])
+	if len(r.Elapsed) == 2 {
+		long := util.IIf(r.Elapsed[0] > time.Second || r.Elapsed[1] > time.Second, "!", " ")
+		return fmt.Sprintf("%v%s\t%v\t%v\t%v\t%v", r.Name, long, r.Part1, r.Part2, r.Elapsed[0], r.Elapsed[1])
 	}
 
 	return fmt.Sprintf("%v\t%v\t%v", r.Name, r.Part1, r.Part2)
