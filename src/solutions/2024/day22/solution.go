@@ -3,7 +3,6 @@ package day22
 import (
 	"fmt"
 
-	"github.com/wthys/goaoc/collections/list"
 	"github.com/wthys/goaoc/solver"
 	"github.com/wthys/goaoc/util"
 )
@@ -38,46 +37,46 @@ func (s solution) Part1(input []string, opts solver.Options) (string, error) {
 	return solver.Solved(total)
 }
 
+func next(s int) int {
+	s = ((s << 6) ^ s) & 0xFFFFFF
+	s = ((s >> 5) ^ s) & 0xFFFFFF
+	s = ((s << 11) ^ s) & 0xFFFFFF
+	return s
+}
+
+const size = 19 * 19 * 19 * 19
+
 func (s solution) Part2(input []string, opts solver.Options) (string, error) {
 	initials, err := parseInput(input)
 	if err != nil {
 		return solver.Error(err)
 	}
 
-	seen := map[string]int{}
-	for _, initial := range initials {
-		last := initial
-		sequence := list.NewFor(0)
-		thisSeen := map[string]int{}
+	totals := make([]int32, size)
+	seenBy := make([]int32, size) // stores buyerIdx+1
+
+	for i, secret := range initials {
+		key := 0
+		prev := secret % 10
 		for n := 0; n < 2000; n++ {
-			next := NextSecret(last)
-			diff := (next % 10) - (last % 10)
-			sequence.Append(diff)
-			for sequence.Len() > 4 {
-				sequence.PopFront()
+			secret = next(secret)
+			price := secret % 10
+			key = (key*19 + (price - prev + 9)) % size
+			prev = price
+			if n >= 3 && seenBy[key] != int32(i+1) {
+				seenBy[key] = int32(i + 1)
+				totals[key] += int32(price)
 			}
-			if sequence.Len() == 4 {
-				s := sequence.String()
-				_, ok := thisSeen[s]
-				if !ok {
-					opts.Debugf("__ adding %v => %v\n", s, next%10)
-					thisSeen[s] = next % 10
-				}
-			}
-			last = next
-		}
-		for seq, bananas := range thisSeen {
-			seen[seq] += bananas
 		}
 	}
 
-	most := 0
-	for _, bananas := range seen {
-		if most < bananas {
-			most = bananas
+	most := int32(0)
+	for _, t := range totals {
+		if t > most {
+			most = t
 		}
 	}
-	return solver.Solved(most)
+	return solver.Solved(int(most))
 }
 
 func parseInput(input []string) ([]int, error) {
