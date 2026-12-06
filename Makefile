@@ -10,7 +10,7 @@ CURYEAR:=$(shell TZ="EST" date +%Y)
 NOWDATE:=$(shell TZ="EST" date +%Y%m%d)
 NOWDAY:=$(shell TZ="EST" date '+%e' | sed 's/^\s\+//')
 
-DOCKERRUN=docker run --rm -i --env AOC_SESSION --env DEBUG --env ELAPSED ${AOC_RUNOPTS} $(IMAGE)
+DOCKERRUN=docker run --rm -i --env AOC_SESSION --env DEBUG --env ELAPSED --env PROFILE --env ELAPSED_WARN ${AOC_RUNOPTS} $(IMAGE)
 
 EXAMPLE ?= day$(DAY).txt
 

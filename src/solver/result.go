@@ -18,6 +18,7 @@ type Result struct {
 	Part1   string
 	Part2   string
 	Elapsed []time.Duration
+	Warn    time.Duration
 }
 
 // String stringifies the Result as 'Name Part1 Part2 Elapsed[0] Elapsed[1]'
@@ -35,8 +36,12 @@ func (r Result) String() string {
 	}
 
 	if len(r.Elapsed) == 2 {
-		long := util.IIf(r.Elapsed[0] > time.Second || r.Elapsed[1] > time.Second, "!", " ")
-		return fmt.Sprintf("%v%s\t%v\t%v\t%v\t%v", r.Name, long, r.Part1, r.Part2, r.Elapsed[0], r.Elapsed[1])
+		if r.Warn > time.Duration(0) {
+			long := util.IIf(r.Elapsed[0] > r.Warn || r.Elapsed[1] > r.Warn, "!", " ")
+			return fmt.Sprintf("%v%s\t%v\t%v\t%v\t%v", r.Name, long, r.Part1, r.Part2, r.Elapsed[0], r.Elapsed[1])
+		} else {
+			return fmt.Sprintf("%v\t%v\t%v\t%v\t%v", r.Name, r.Part1, r.Part2, r.Elapsed[0], r.Elapsed[1])
+		}
 	}
 
 	return fmt.Sprintf("%v\t%v\t%v", r.Name, r.Part1, r.Part2)
@@ -47,6 +52,11 @@ func (r *Result) AddAnswers(s Solver, input []string, ctx context.Context) error
 	elapsed, ok := ctx.Value("elapsed").(bool)
 	if !ok {
 		elapsed = false
+	}
+
+	warn, wok := ctx.Value("warning").(int)
+	if !wok {
+		warn = -1
 	}
 
 	profile, doprofile := ctx.Value("profile").(string)
@@ -95,11 +105,13 @@ func (r *Result) AddAnswers(s Solver, input []string, ctx context.Context) error
 
 	if !elapsed {
 		durations = nil
+		warn = -1
 	}
 
 	r.Part1 = part1
 	r.Part2 = part2
 	r.Elapsed = durations
+	r.Warn = time.Duration(warn) * time.Millisecond
 
 	return nil
 }

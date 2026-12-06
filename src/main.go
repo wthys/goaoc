@@ -62,7 +62,16 @@ func cmdRunFlags() []cli.Flag {
 		Value:    "",
 	}
 
-	flags = append(flags, &elapsed, &debug, &profile)
+	elapsedWarn := cli.IntFlag{
+		Name:       "warning",
+		Aliases:    []string{"w"},
+		Usage:      "the warning threshold for when a part is taking too long, in ms",
+		Required:   false,
+		HasBeenSet: false,
+		EnvVars:    []string{"ELAPSED_WARN"},
+	}
+
+	flags = append(flags, &elapsed, &debug, &profile, &elapsedWarn)
 
 	return flags
 }
@@ -79,6 +88,10 @@ func cmdRun(ctx context.Context) cli.ActionFunc {
 
 		if prof := c.String("profile"); prof != "" {
 			ctx = context.WithValue(ctx, "profile", prof)
+		}
+
+		if warn := c.Int("warning"); warn > 0 {
+			ctx = context.WithValue(ctx, "warning", warn)
 		}
 
 		year := c.Args().Get(0)
