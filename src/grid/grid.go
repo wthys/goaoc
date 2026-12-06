@@ -73,14 +73,28 @@ func (g *Grid[T]) Get(loc L.Location) (T, error) {
 	return g.defaultFunc(loc)
 }
 
+// GetL is a convenience method for Get that wraps x and y in a Location.
+func (g *Grid[T]) GetL(x, y int) (T, error) {
+	return g.Get(L.New(x, y))
+}
+
 // `Set` stores a value at `loc`.
 func (g *Grid[T]) Set(loc L.Location, value T) {
 	g.data[loc] = value
 }
 
+// SetL is a convenience method for Set that wraps x and y in a Location.
+func (g *Grid[T]) SetL(x, y int, value T) {
+	g.Set(L.New(x, y), value)
+}
+
 // `Remove` removes the stored value at `loc`, if any.
 func (g *Grid[T]) Remove(loc L.Location) {
 	delete(g.data, loc)
+}
+
+func (g *Grid[T]) RemoveL(x, y int) {
+	g.Remove(L.New(x, y))
 }
 
 // `ForEach` applies a function to all stored values. Both the `Location` and the
