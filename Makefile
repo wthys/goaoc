@@ -10,7 +10,7 @@ CURYEAR:=$(shell TZ="EST" date +%Y)
 NOWDATE:=$(shell TZ="EST" date +%Y%m%d)
 NOWDAY:=$(shell TZ="EST" date '+%e' | sed 's/^\s\+//')
 
-DOCKERRUN=docker run --rm -i --env AOC_SESSION --env DEBUG --env ELAPSED --env PROFILE --env ELAPSED_WARN ${AOC_RUNOPTS} $(IMAGE)
+DOCKERRUN=docker run --rm -i --env AOC_SESSION --env DEBUG --env ELAPSED --env PROFILE --env ELAPSED_WARN --env ELAPSED_UNIT ${AOC_RUNOPTS} $(IMAGE)
 
 EXAMPLE ?= day$(DAY).txt
 
@@ -29,8 +29,8 @@ $(PROG): $(GOFILES)
 build-run: $(IMAGE_STAMP)
 
 $(IMAGE_STAMP): $(PROG) Dockerfile.run
-	docker build -f Dockerfile.run -t $(IMAGE) .
-	touch $@
+	@docker build -f Dockerfile.run -t $(IMAGE) .
+	@touch $@
 
 clean:
 	rm -f $(PROG) $(IMAGE_STAMP)

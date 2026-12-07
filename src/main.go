@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 
 	"github.com/urfave/cli/v2"
 
@@ -30,6 +31,31 @@ func notFound(ctx context.Context) cli.CommandNotFoundFunc {
 			log.Fatal("Failed to print not found message", err)
 		}
 	}
+}
+
+type (
+	DurationUnit struct {
+		Choices []string
+		Default string
+		chosen  string
+	}
+)
+
+func (c *DurationUnit) Set(value string) error {
+	for _, choice := range c.Choices {
+		if choice == value {
+			c.chosen = value
+			return nil
+		}
+	}
+	return fmt.Errorf("%s is not valid. Choices are %s", value, strings.Join(c.Choices, ", "))
+}
+
+func (c DurationUnit) String() string {
+	if c.chosen == "" {
+		return c.Default
+	}
+	return c.chosen
 }
 
 func cmdRunFlags() []cli.Flag {
@@ -65,13 +91,25 @@ func cmdRunFlags() []cli.Flag {
 	elapsedWarn := cli.IntFlag{
 		Name:       "warning",
 		Aliases:    []string{"w"},
-		Usage:      "the warning threshold for when a part is taking too long, in ms",
+		Usage:      "The warning threshold for when a part is taking too long, in ms",
 		Required:   false,
 		HasBeenSet: false,
 		EnvVars:    []string{"ELAPSED_WARN"},
 	}
 
-	flags = append(flags, &elapsed, &debug, &profile, &elapsedWarn)
+	elapsedUnit := cli.GenericFlag{
+		Name:     "unit",
+		Aliases:  []string{"u"},
+		Usage:    "The unit to use for the elapsed time.",
+		Required: false,
+		Value: &DurationUnit{
+			Choices: []string{"m", "s", "ms", "us", "auto"},
+			Default: "auto",
+		},
+		EnvVars: []string{"ELAPSED_UNIT"},
+	}
+
+	flags = append(flags, &elapsed, &debug, &profile, &elapsedWarn, &elapsedUnit)
 
 	return flags
 }
@@ -93,6 +131,9 @@ func cmdRun(ctx context.Context) cli.ActionFunc {
 		if warn := c.Int("warning"); warn > 0 {
 			ctx = context.WithValue(ctx, "warning", warn)
 		}
+
+		unit := c.Generic("unit").(*DurationUnit)
+		ctx = context.WithValue(ctx, "unit", unit.chosen)
 
 		year := c.Args().Get(0)
 		day := c.Args().Get(1)

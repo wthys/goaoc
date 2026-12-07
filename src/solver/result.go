@@ -18,7 +18,8 @@ type Result struct {
 	Part1   string
 	Part2   string
 	Elapsed []time.Duration
-	Warn    time.Duration
+	warn    time.Duration
+	unit    string
 }
 
 // String stringifies the Result as 'Name Part1 Part2 Elapsed[0] Elapsed[1]'
@@ -36,15 +37,29 @@ func (r Result) String() string {
 	}
 
 	if len(r.Elapsed) == 2 {
-		if r.Warn > time.Duration(0) {
-			long := util.IIf(r.Elapsed[0] > r.Warn || r.Elapsed[1] > r.Warn, "!", " ")
-			return fmt.Sprintf("%v%s\t%v\t%v\t%v\t%v", r.Name, long, r.Part1, r.Part2, r.Elapsed[0], r.Elapsed[1])
+		if r.warn > time.Duration(0) {
+			long := util.IIf(r.Elapsed[0] > r.warn || r.Elapsed[1] > r.warn, "!", " ")
+			return fmt.Sprintf("%v%s\t%v\t%v\t%v\t%v", r.Name, long, r.Part1, r.Part2, durationStr(r.Elapsed[0], r.unit), durationStr(r.Elapsed[1], r.unit))
 		} else {
-			return fmt.Sprintf("%v\t%v\t%v\t%v\t%v", r.Name, r.Part1, r.Part2, r.Elapsed[0], r.Elapsed[1])
+			return fmt.Sprintf("%v\t%v\t%v\t%v\t%v", r.Name, r.Part1, r.Part2, durationStr(r.Elapsed[0], r.unit), durationStr(r.Elapsed[1], r.unit))
 		}
 	}
 
 	return fmt.Sprintf("%v\t%v\t%v", r.Name, r.Part1, r.Part2)
+}
+
+func durationStr(dur time.Duration, unit string) string {
+	switch unit {
+	case "m":
+		return fmt.Sprintf("%.3fm", dur.Minutes())
+	case "s":
+		return fmt.Sprintf("%.3fs", dur.Seconds())
+	case "ms":
+		return fmt.Sprintf("%.3fms", float64(dur.Nanoseconds())/1e6)
+	case "us":
+		return fmt.Sprintf("%.3fµs", float64(dur.Nanoseconds())/1e3)
+	}
+	return fmt.Sprintf("%v", dur)
 }
 
 // AddAnswers fills the Result with the answers from the Solver with the given input.
@@ -60,6 +75,11 @@ func (r *Result) AddAnswers(s Solver, input []string, ctx context.Context) error
 	}
 
 	profile, doprofile := ctx.Value("profile").(string)
+
+	unit, uok := ctx.Value("unit").(string)
+	if !uok {
+		unit = "auto"
+	}
 
 	durations := []time.Duration{}
 
@@ -111,7 +131,8 @@ func (r *Result) AddAnswers(s Solver, input []string, ctx context.Context) error
 	r.Part1 = part1
 	r.Part2 = part2
 	r.Elapsed = durations
-	r.Warn = time.Duration(warn) * time.Millisecond
+	r.warn = time.Duration(warn) * time.Millisecond
+	r.unit = unit
 
 	return nil
 }
