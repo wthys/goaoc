@@ -216,3 +216,9 @@ func (l Location) Rotate90(n int) Location {
 	}
 	return rot
 }
+
+// Midpoint returns the midpoint between the Location and the other Location.
+func (l Location) Midpoint(o Location) Location {
+	s := l.Add(o)
+	return New(s.X/2, s.Y/2)
+}
