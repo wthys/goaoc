@@ -6,9 +6,9 @@ IMAGE_STAMP:=$(BIN_DIR)/.image-stamp
 
 GOFILES:=$(shell find src/ -type f -name "*.go")
 
-CURYEAR:=$(shell TZ="EST" date +%Y)
-NOWDATE:=$(shell TZ="EST" date +%Y%m%d)
-NOWDAY:=$(shell TZ="EST" date '+%e' | sed 's/^\s\+//')
+CURYEAR:=$(shell TZ="UTC+6" date +%Y)
+NOWDATE:=$(shell TZ="UTC+6" date +%Y%m%d)
+NOWDAY:=$(shell TZ="UTC+6" date '+%e' | sed 's/^\s\+//')
 
 DOCKERRUN=docker run --rm -i --env AOC_SESSION --env DEBUG --env ELAPSED --env PROFILE --env ELAPSED_WARN --env ELAPSED_UNIT ${AOC_RUNOPTS} $(IMAGE)
 
