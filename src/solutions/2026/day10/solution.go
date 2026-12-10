@@ -1,6 +1,8 @@
 package day102
 
 import (
+	"fmt"
+
 	"github.com/wthys/goaoc/collections/set"
 	L "github.com/wthys/goaoc/location"
 	"github.com/wthys/goaoc/pathfinding"
@@ -29,14 +31,14 @@ func (s solution) Part1(input []string, opts solver.Options) (string, error) {
 	for _, region := range regions {
 		regioninstr := 0
 		for _, robot := range region.robots {
-			if robot == L.New(-1, -1) {
+			if robot == SENTINEL {
 				break
 			}
 			dijkstra := pathfinding.ConstructDijkstra(robot, robot_neejber_func(region.path))
 
 			dist := INF
 			for _, shelter := range region.shelters {
-				if shelter == L.New(-1, -1) {
+				if shelter == SENTINEL {
 					break
 				}
 				length := dijkstra.ShortestPathLengthTo(shelter)
@@ -71,33 +73,21 @@ func (s solution) Part2(input []string, opts solver.Options) (string, error) {
 			}
 		}
 
-		bcast_neejbers := func(rs POI) []POI {
-			nbhs := []POI{}
-
-			for _, dir := range DIRS {
-				nxt := collective_move(rs, dir, region.path)
-				if rs == nxt {
-					continue
-				}
-				nbhs = append(nbhs, nxt)
-			}
-
-			return nbhs
-		}
-
-		dest := POI{}
+		paired := POI{}
 		for idx, robot := range region.robots {
-			if robot == L.New(-1, -1) {
-				dest[idx] = robot
+			if robot == SENTINEL {
+				paired[idx] = robot
 				break
 			}
-			dest[idx] = pairs[robot]
+			paired[idx] = pairs[robot]
 		}
 
-		dijkstra := pathfinding.ConstructDijkstra(region.robots, bcast_neejbers)
+		grid := buildGrid(region.path)
+		start := grid.ToState(region.robots)
+		dest := grid.ToState(paired)
+		length := bfs(start, dest, grid.step)
 
-		length := dijkstra.ShortestPathLengthTo(dest)
-		opts.Debugf("%v  =>  %v  = %v\n", region.robots, dest, length)
+		opts.Debugf("%v  =>  %v  = %v\n", region.robots, paired, length)
 		total *= length
 	}
 	return solver.Solved(total)
@@ -108,10 +98,10 @@ type (
 )
 
 const (
-	UP    Direction = 1
-	DOWN  Direction = 2
-	LEFT  Direction = 3
-	RIGHT Direction = 4
+	UP Direction = iota
+	DOWN
+	LEFT
+	RIGHT
 )
 
 var DIRS = []Direction{UP, DOWN, LEFT, RIGHT}
@@ -122,20 +112,13 @@ var DMAP = map[Direction]L.Location{
 	RIGHT: L.New(1, 0),
 }
 
-func collective_move(robots POI, dir Direction, path *set.Set[L.Location]) POI {
-	nxt := POI{}
-	for idx, robot := range robots {
-		nxt[idx] = robot_move(robot, dir, path)
-	}
-	return nxt
-}
+type State [MaxRobots]uint16
 
-func robot_move(pos L.Location, dir Direction, path *set.Set[L.Location]) L.Location {
-	nxt := pos.Add(DMAP[dir])
-	if !robot_neejbers(pos, path).Has(nxt) {
-		return pos
+func collective_move(s State, dir Direction, step [][4]uint16) State {
+	for i, c := range s {
+		s[i] = step[c][dir]
 	}
-	return nxt
+	return s
 }
 
 func robot_neejber_func(path *set.Set[L.Location]) func(L.Location) []L.Location {
@@ -154,6 +137,8 @@ func robot_neejbers(robot L.Location, path *set.Set[L.Location]) *set.Set[L.Loca
 	return path.Intersect(set.NewFromSlice(robot.OrthoNeejbers()))
 }
 
+const MaxRobots = 12
+
 type (
 	Region struct {
 		path     *set.Set[L.Location]
@@ -166,7 +151,7 @@ type (
 
 func readInput(input []string) []Region {
 	regions := []Region{}
-	region := Region{set.New[L.Location](), [16]L.Location{}, [16]L.Location{}}
+	region := Region{set.New[L.Location](), POI{}, POI{}}
 	building := false
 	robots := 0
 	shelters := 0
@@ -174,10 +159,10 @@ func readInput(input []string) []Region {
 	for _, line := range input {
 		if len(line) == 0 {
 			if building {
-				region.robots[robots] = L.New(-1, -1)
-				region.shelters[shelters] = L.New(-1, -1)
+				region.robots[robots] = SENTINEL
+				region.shelters[shelters] = SENTINEL
 				regions = append(regions, region)
-				region = Region{set.New[L.Location](), [16]L.Location{}, [16]L.Location{}}
+				region = Region{set.New[L.Location](), POI{}, POI{}}
 				building = false
 				robots = 0
 				shelters = 0
@@ -206,4 +191,75 @@ func readInput(input []string) []Region {
 	}
 
 	return regions
+}
+
+type Grid struct {
+	index map[L.Location]uint16 // cell -> small int (only used at setup)
+	step  [][4]uint16           // step[cell][dir] -> next cell
+	dummy uint16                // parking cell for unused robot slots
+}
+
+func buildGrid(path *set.Set[L.Location]) Grid {
+	g := Grid{index: map[L.Location]uint16{}}
+	cells := path.Values()
+	for i, p := range cells {
+		g.index[p] = uint16(i)
+	}
+	g.dummy = uint16(len(cells))
+	g.step = make([][4]uint16, len(cells)+1)
+	for i, p := range cells {
+		for _, dir := range DIRS {
+			if j, ok := g.index[p.Add(DMAP[dir])]; ok {
+				g.step[i][dir] = j
+			} else {
+				g.step[i][dir] = uint16(i) // blocked: stay put
+			}
+		}
+	}
+	g.step[g.dummy] = [4]uint16{g.dummy, g.dummy, g.dummy, g.dummy}
+	return g
+}
+
+var SENTINEL = L.New(-1, -1)
+
+func (g Grid) ToState(locs POI) State {
+	var s State
+	unused := false
+	for i := 0; i < MaxRobots; i++ {
+		loc := locs[i]
+		if unused || loc == SENTINEL {
+			unused = true
+			s[i] = g.dummy
+			continue
+		}
+		c, ok := g.index[loc]
+		if !ok {
+			panic(fmt.Sprintf("location %v is not a path cell", loc))
+		}
+		s[i] = c
+	}
+	return s
+}
+
+func bfs(start, dest State, step [][4]uint16) int {
+	seen := map[State]struct{}{start: {}}
+	frontier := []State{start}
+	for depth := 0; len(frontier) > 0; depth++ {
+		var next []State
+		for _, s := range frontier {
+			if s == dest {
+				return depth
+			}
+			for _, dir := range DIRS {
+				n := collective_move(s, dir, step)
+				if _, ok := seen[n]; ok {
+					continue // also covers n == s
+				}
+				seen[n] = struct{}{}
+				next = append(next, n)
+			}
+		}
+		frontier = next
+	}
+	return -1
 }
